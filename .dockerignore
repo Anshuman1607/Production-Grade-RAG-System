@@ -1,0 +1,6 @@
+projenv/
+__pycache__/
+.pytest_cache/
+temp_uploads/
+.git/
+.env
