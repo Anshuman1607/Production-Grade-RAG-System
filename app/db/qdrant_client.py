@@ -1,5 +1,6 @@
 from qdrant_client import QdrantClient
-from qdrant_client.http.models import Distance, VectorParams, PointStruct
+# pyrefly: ignore [missing-import]
+from qdrant_client.http.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue
 from app.core.config import settings
 from app.core.logging import logger
 
@@ -47,6 +48,25 @@ class QdrantManager:
         except Exception as e:
             logger.error(f"Failed to search in Qdrant: {e}")
             raise
+
+    def document_exists(self, file_hash: str) -> bool:
+        try:
+            result = self.client.count(
+                collection_name=self.collection_name,
+                count_filter=Filter(
+                    must=[
+                        FieldCondition(
+                            key="file_hash",
+                            match=MatchValue(value=file_hash)
+                        )
+                    ]
+                ),
+                exact=True
+            )
+            return result.count > 0
+        except Exception as e:
+            logger.error(f"Failed to check if document exists in Qdrant: {e}")
+            return False
 
     def get_collections(self):
         return self.client.get_collections()

@@ -6,6 +6,7 @@ from app.utils.bm25_utils import build_and_save_index, load_index
 from app.core.logging import logger
 from qdrant_client.http.models import PointStruct
 import uuid
+import hashlib
 from pathlib import Path
 
 def run_ingestion(file_path: str | Path):
@@ -13,6 +14,17 @@ def run_ingestion(file_path: str | Path):
     Synchronous end-to-end ingestion pipeline: load -> chunk -> embed -> store
     """
     logger.info(f"Starting ingestion for file: {file_path}")
+    
+    # Calculate file hash to prevent duplicate ingestion
+    file_hash = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        for byte_block in iter(lambda: f.read(4096), b""):
+            file_hash.update(byte_block)
+    file_hash_hex = file_hash.hexdigest()
+
+    if qdrant_client.document_exists(file_hash_hex):
+        logger.info(f"Document already exists in Qdrant (hash: {file_hash_hex}). Skipping ingestion.")
+        return {"num_chunks": 0, "status": "skipped", "message": "Document already exists"}
     
     # 1. Load File
     text = load_file(file_path)
@@ -39,7 +51,7 @@ def run_ingestion(file_path: str | Path):
             PointStruct(
                 id=chunk_id,
                 vector=vector,
-                payload={"text": chunk, "source": str(file_path)}
+                payload={"text": chunk, "source": str(file_path), "file_hash": file_hash_hex}
             )
         )
     qdrant_client.upsert(points)
